@@ -1,8 +1,9 @@
 name: Publish
 
-# Every push to master publishes the version in package.json to npm, unless that version is
+# Every push to main publishes the version in package.json to npm, unless that version is
 # already on npm (so merges without a version bump do nothing). It then tags v<version> and
-# creates a GitHub release. Run it by hand from the Actions tab to retry a failed publish.
+# creates a GitHub release. Versions with a prerelease part (1.2.0-beta.1) publish under the
+# `next` dist-tag. Run it by hand from the Actions tab to retry a failed publish.
 #
 # npm trusts this workflow directly (trusted publishing): no token or 2FA code is needed.
 # Set up once on npmjs.com: package Settings > Trusted publishing > GitHub Actions,
@@ -10,7 +11,7 @@ name: Publish
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -50,20 +51,25 @@ jobs:
           bun-version: 1.4.4
       - if: steps.version.outputs.publish == 'true'
         run: bun install --frozen-lockfile
-      # prepublishOnly runs lint, typecheck and the build.
-      - if: steps.version.outputs.publish == 'true'
+      # prepublishOnly in package.json runs the checks and the build.
+      - name: Publish to npm
+        if: steps.version.outputs.publish == 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          case "$VERSION" in
-            *-*) npm publish --provenance --access public --tag next ;;
-            *) npm publish --provenance --access public ;;
-          esac
-      - if: steps.version.outputs.publish == 'true'
+          tag=latest
+          case "$VERSION" in *-*) tag=next ;; esac
+          npm publish --provenance --access public --tag "$tag"
+      - name: Tag and create the GitHub release
+        if: steps.version.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists."
+            exit 0
+          fi
           prerelease=""
           case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
           gh release create "v$VERSION" --generate-notes --target "$GITHUB_SHA" $prerelease

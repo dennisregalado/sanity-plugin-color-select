@@ -3,17 +3,26 @@ import {EditIcon} from '@sanity/icons/Edit'
 import {Box, Button, Card, Flex, Stack, Text, TextInput, useClickOutsideEvent} from '@sanity/ui'
 import {Popover} from '@sanity/ui/popover'
 import {Tooltip} from '@sanity/ui/tooltip'
-import React, {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
+import React, {
+  createElement,
+  isValidElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
-  SanityDefaultPreview,
-  SearchResultItemPreview,
   set,
   unset,
-  useEditState,
+  useDocumentPreviewStore,
+  useDocumentStore,
   usePerspective,
   useSchema,
   type ObjectInputProps,
   type Path,
+  type PreviewValue,
 } from 'sanity'
 import {usePaneRouter} from 'sanity/structure'
 
@@ -31,7 +40,7 @@ import {
   type StoredColor,
 } from './color'
 import {ColorPicker} from './picker'
-import {PresetResults, PresetList, ColorSwatch, usePresets} from './presets'
+import {CompactPreview, PresetResults, PresetList, ColorSwatch, usePresets} from './presets'
 import type {ColorOptions, ColorPickerInputProps, ColorPreset} from './types'
 
 /** Points each ref (callback or object) at `node`. */
@@ -78,10 +87,44 @@ function FieldAction({
 
 /** Live color of the referenced preset (draft first, then published). */
 function useReferencedPreset(id: string | undefined, type: string) {
-  const state = useEditState(id ?? '', type)
-  if (!id) return null
-  const doc = (state.draft ?? state.published) as {color?: StoredColor} | null
-  return doc?.color ?? null
+  const documentStore = useDocumentStore()
+  // Keyed by id, so a stale color never shows for a newly referenced preset.
+  const [state, setState] = useState<{id: string; color: StoredColor | null} | null>(null)
+  useEffect(() => {
+    if (!id) return undefined
+    const subscription = documentStore.pair.editState(id, type).subscribe((editState) => {
+      const doc = (editState.draft ?? editState.published) as {color?: StoredColor} | null
+      setState({id, color: doc?.color ?? null})
+    })
+    return () => subscription.unsubscribe()
+  }, [documentStore, id, type])
+  return id && state?.id === id ? state.color : null
+}
+
+/** The preset's prepared preview (title, subtitle, swatch), in the current perspective. */
+function usePresetPreview(documentId: string, documentType: string) {
+  const previewStore = useDocumentPreviewStore()
+  const schemaType = useSchema().get(documentType)
+  const {perspectiveStack} = usePerspective()
+  const [state, setState] = useState<{key: string; value: PreviewValue | null} | null>(null)
+  const key = `${documentId}:${documentType}:${perspectiveStack.join(',')}`
+  useEffect(() => {
+    if (!schemaType) return undefined
+    const subscription = previewStore
+      .observeForPreview({_type: 'reference', _ref: documentId}, schemaType, {
+        perspective: perspectiveStack,
+      })
+      .subscribe(({snapshot}) => setState({key, value: snapshot ?? null}))
+    return () => subscription.unsubscribe()
+  }, [documentId, key, perspectiveStack, previewStore, schemaType])
+  return state?.key === key ? state : null
+}
+
+/** A prepared preview's `media`: an element as is, a component rendered, anything else dropped. */
+function renderMedia(media: PreviewValue['media']): ReactNode {
+  if (isValidElement(media)) return media
+  if (typeof media === 'function') return createElement(media)
+  return null
 }
 
 /** Preset reference, shown like a native reference input (and the link picker's). */
@@ -96,22 +139,19 @@ function PresetReference({
   path: Path
   onReplace: () => void
 }) {
-  const schemaType = useSchema().get(documentType)
-  const perspective = usePerspective()
   const {ReferenceChildLink} = usePaneRouter()
+  const preview = usePresetPreview(documentId, documentType)
 
-  const preview: ReactNode = schemaType ? (
-    <SearchResultItemPreview
-      documentId={documentId}
-      documentType={documentType}
-      layout="compact"
-      perspective={perspective.perspectiveStack}
-      schemaType={schemaType}
-      showBadge={false}
-    />
-  ) : (
+  const content: ReactNode = (
     <Box style={{width: '100%'}}>
-      <SanityDefaultPreview isPlaceholder layout="compact" />
+      {preview ? (
+        <CompactPreview
+          title={preview.value?.title || 'Untitled'}
+          media={renderMedia(preview.value?.media)}
+        />
+      ) : (
+        <CompactPreview isPlaceholder />
+      )}
     </Box>
   )
 
@@ -131,7 +171,7 @@ function PresetReference({
               width="fill"
               style={{clipPath: 'inset(3px round 2px)'}}
             >
-              {preview}
+              {content}
             </Button>
           </ReferenceChildLink>
         </Box>

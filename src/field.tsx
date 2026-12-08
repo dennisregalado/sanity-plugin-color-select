@@ -1,5 +1,8 @@
 import type {JSX} from 'react'
-import {FormField, type ObjectFieldProps} from 'sanity'
+import type {ObjectFieldProps} from 'sanity'
+// No public equivalent: v7's docs suggest `props.renderDefault(props)`, which brings back the
+// nested object fieldset this component exists to avoid. Not semver-protected; loaded lazily.
+import {FormField} from 'sanity/_dangerously_use_private_internals_that_do_not_follow_semver/lazy'
 
 /**
  * Renders the color object like a primitive field: a flat `FormField` around the input,

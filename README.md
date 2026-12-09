@@ -109,7 +109,7 @@ defineArrayMember({
 })
 ```
 
-The Studio editor renders marked text in its color. Each mark stores the same object as a field.
+In the Studio editor, text color marks show in their color and highlight marks show their background. Each mark stores the same object as a field.
 
 ## Stored value
 

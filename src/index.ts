@@ -1,6 +1,6 @@
 import {HighlightIcon} from '@sanity/icons/Highlight'
 import {TextIcon} from '@sanity/icons/Text'
-import React from 'react'
+import React, {lazy, Suspense} from 'react'
 import {
   defineField,
   definePlugin,
@@ -13,7 +13,6 @@ import {
 
 import type {ColorValue} from './color'
 import {ColorAnnotation} from './annotations'
-import {ColorField} from './field'
 import {ColorPickerInput, PresetColorInput} from './input'
 import {ColorSwatch} from './presets'
 import type {
@@ -23,6 +22,12 @@ import type {
   ColorPickerSchemaType,
   ColorPickerValue,
 } from './types'
+
+/**
+ * The flat field wrapper uses Studio's internal `FormField`, which v7 only exports from its
+ * private `/lazy` entry. Load it on demand so that entry stays out of the Studio's initial load.
+ */
+const ColorField = lazy(() => import('./field').then((m) => ({default: m.ColorField})))
 
 const channels = (name: string, title: string, keys: string[]) =>
   defineField({
@@ -154,7 +159,13 @@ export const colorPicker = definePlugin<ColorPickerPluginOptions | void>((option
       },
       components: {
         // A flat field, like a string or select, rather than a nested object fieldset.
-        field: (props: ObjectFieldProps) => React.createElement(ColorField, props),
+        field: (props: ObjectFieldProps) =>
+          React.createElement(
+            Suspense,
+            // Studio's default field until the flat one has loaded (first render only).
+            {fallback: props.renderDefault(props)},
+            React.createElement(ColorField, props),
+          ),
         input: (props: ObjectInputProps) =>
           React.createElement(ColorPickerInput, {
             ...(props as ObjectInputProps<ColorPickerValue>),

@@ -1,6 +1,6 @@
-import {Box, Button, Card, Flex, Spinner, Stack, Text} from '@sanity/ui'
-import React, {useCallback, useEffect, useMemo, useState} from 'react'
-import {SanityDefaultPreview, useClient} from 'sanity'
+import {Box, Button, Card, Flex, Skeleton, Spinner, Stack, Text, TextSkeleton} from '@sanity/ui'
+import React, {useCallback, useEffect, useMemo, useState, type ReactNode} from 'react'
+import {DefaultPreview, useClient} from 'sanity'
 
 import {checkerboard, fromColorValue, storedCss, toHex, type StoredColor} from './color'
 
@@ -44,6 +44,49 @@ export function usePresets(type: string, enabled = true, ids?: string[]) {
   useEffect(refresh, [refresh])
 
   return {colors, refresh, client}
+}
+
+const COMPACT_MEDIA_SIZE = 25
+
+/**
+ * A one-line row sized like Studio's compact preview: a 25px media box and a truncated title.
+ * Studio's own compact preview is internal in v7, and the public `DefaultPreview` is taller.
+ */
+export function CompactPreview({
+  title,
+  media,
+  isPlaceholder,
+}: {
+  title?: ReactNode
+  media?: ReactNode
+  isPlaceholder?: boolean
+}): React.JSX.Element {
+  const mediaStyle = {width: COMPACT_MEDIA_SIZE, height: COMPACT_MEDIA_SIZE, flex: 'none'}
+  return (
+    <Flex
+      align="center"
+      gap={2}
+      paddingLeft={1}
+      paddingRight={2}
+      paddingY={1}
+      style={{height: COMPACT_MEDIA_SIZE, boxSizing: 'content-box'}}
+    >
+      {isPlaceholder ? (
+        <Skeleton animated radius={2} style={mediaStyle} />
+      ) : (
+        media && <Box style={mediaStyle}>{media}</Box>
+      )}
+      <Box flex={1} style={{minWidth: 0}}>
+        {isPlaceholder ? (
+          <TextSkeleton animated radius={1} size={1} style={{maxWidth: 160, width: '80%'}} />
+        ) : (
+          <Text size={1} weight="medium" textOverflow="ellipsis" style={{color: 'inherit'}}>
+            {title}
+          </Text>
+        )}
+      </Box>
+    </Flex>
+  )
 }
 
 export function filterPresets(colors: ColorPreset[], query: string): ColorPreset[] {
@@ -114,10 +157,8 @@ export function PresetList({
               onMouseDown={keepInputFocus}
               onClick={() => onSelect(c)}
             >
-              <SanityDefaultPreview
-                layout="compact"
+              <CompactPreview
                 title={c.title || 'Untitled'}
-                subtitle={storedCss(c.color) || undefined}
                 media={<ColorSwatch color={storedCss(c.color)} size="100%" />}
               />
             </Button>
@@ -162,8 +203,7 @@ export function PresetResults({
               onMouseDown={keepInputFocus}
               onClick={() => onSelect(c)}
             >
-              <SanityDefaultPreview
-                layout="default"
+              <DefaultPreview
                 title={c.title || 'Untitled'}
                 subtitle={storedCss(c.color) || undefined}
                 media={<ColorSwatch color={storedCss(c.color)} size="100%" />}

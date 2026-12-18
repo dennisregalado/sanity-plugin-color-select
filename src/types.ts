@@ -26,6 +26,9 @@ export type ColorPreset = {
   color?: StoredColor
 }
 
+/** A stored format besides `css`, `hex` and `alpha`. */
+export type ColorChannel = 'rgb' | 'hsl' | 'hsv' | 'oklch'
+
 /** Options shared by the plugin and each field (a field's options win). */
 export interface ColorOptions {
   /** How `value.css` is written, and the picker's starting input mode. Defaults to `hex`. */
@@ -36,6 +39,12 @@ export interface ColorOptions {
   paletteOnly?: boolean
   /** Only the picker: no preset, search, saving or references. Defaults to `false`. */
   pickerOnly?: boolean
+  /**
+   * Which extra formats to store next to `css`, `hex` and `alpha`. Defaults to all of them. Each
+   * one adds attributes to your dataset; `[]` stores the least. Without `hsv`, greys reopen with
+   * a red hue in the picker (hex has no hue for them); the color itself is unchanged.
+   */
+  channels?: ColorChannel[]
 }
 
 /** Options for the plugin (argument to `colorPicker`). */

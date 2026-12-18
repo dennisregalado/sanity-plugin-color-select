@@ -1,3 +1,4 @@
+import {COLOR_CHANNELS} from './color'
 import {HighlightIcon} from '@sanity/icons/Highlight'
 import {TextIcon} from '@sanity/icons/Text'
 import React, {lazy, Suspense} from 'react'
@@ -61,6 +62,7 @@ export const colorPicker = definePlugin<ColorPickerPluginOptions | void>((option
     alpha: options?.alpha ?? true,
     paletteOnly: options?.paletteOnly ?? false,
     pickerOnly: options?.pickerOnly ?? false,
+    channels: options?.channels ?? [...COLOR_CHANNELS],
   }
 
   const colorPreset = defineType({
@@ -204,6 +206,7 @@ export const colorPicker = definePlugin<ColorPickerPluginOptions | void>((option
 })
 
 export {
+  COLOR_CHANNELS,
   formatColor,
   fromColorValue,
   normalizeColor,
@@ -215,6 +218,7 @@ export {
   type Hsva,
 } from './color'
 export type {
+  ColorChannel,
   ColorOptions,
   ColorPickerFieldOptions,
   ColorPickerInputProps,

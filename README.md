@@ -73,6 +73,7 @@ defineField({
 | `alpha`       | `true`          | Show the opacity slider and keep alpha in the value.                                                                                                        |
 | `paletteOnly` | `false`         | Only presets: no picker, no custom colors, no saving. A custom value fails validation.                                                                      |
 | `pickerOnly`  | `false`         | Only the picker: no presets, search, saving or references. Wins over `paletteOnly`.                                                                         |
+| `channels`    | all four        | Which of `rgb`, `hsl`, `hsv` and `oklch` to store next to `css`, `hex` and `alpha`. See [Stored value](#stored-value).                                      |
 | `presetType`  | `'colorPreset'` | Name of the preset document type (plugin-level only).                                                                                                       |
 | `presets`     | —               | Field-level only. Limit the field to these preset document IDs, in this order. Saving new presets from the field is off, and other presets fail validation. |
 
@@ -132,6 +133,14 @@ In the Studio editor, text color marks show in their color and highlight marks s
 ```
 
 A preset's `color` has the same `colorPickerValue` shape.
+
+Every stored path counts toward your plan's [attribute limit](https://www.sanity.io/docs/content-lake/attribute-limit), and each color field stores about 22. To keep only `css`, `hex` and `alpha` (5), pass `channels: []`, or list the formats your frontend reads (e.g. `['oklch']`):
+
+```ts
+colorPicker({channels: []})
+```
+
+Values written before keep their extra formats until the field is changed. Without `hsv`, a grey reopens in the picker with a red hue, because hex carries no hue for greys. The color itself doesn't change.
 
 When a field references a preset, `value` is a snapshot of the preset's color, taken when the preset was picked. Opening a document never writes to it; it's refreshed the next time an editor changes the field. If a preset's color may change after it's been picked, read the live color first:
 

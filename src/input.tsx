@@ -38,10 +38,11 @@ import {
   type ColorValue,
   type Hsva,
   type StoredColor,
+  COLOR_CHANNELS,
 } from './color'
 import {ColorPicker} from './picker'
 import {CompactPreview, PresetResults, PresetList, ColorSwatch, usePresets} from './presets'
-import type {ColorOptions, ColorPickerInputProps, ColorPreset} from './types'
+import type {ColorChannel, ColorOptions, ColorPickerInputProps, ColorPreset} from './types'
 
 /** Points each ref (callback or object) at `node`. */
 function assignRefs<T>(node: T | null, ...refs: Array<React.Ref<T> | undefined>) {
@@ -198,9 +199,10 @@ function PresetReference({
   )
 }
 
-/** Same color, format and alpha: nothing to write. */
+/** Same color, format, alpha and stored channels: nothing to write. */
 function sameValue(a: Partial<ColorValue> | null | undefined, b: ColorValue): boolean {
-  return Boolean(a && a.css === b.css && a.hex === b.hex && a.alpha === b.alpha && a.hsv)
+  if (!a || a.css !== b.css || a.hex !== b.hex || a.alpha !== b.alpha) return false
+  return COLOR_CHANNELS.every((channel) => Boolean(a[channel]) === Boolean(b[channel]))
 }
 
 type ColorFieldProps = {
@@ -212,6 +214,8 @@ type ColorFieldProps = {
   referencedColor?: StoredColor
   format: ColorFormat
   alpha: boolean
+  /** Formats stored besides `css`, `hex` and `alpha`. */
+  channels: ColorChannel[]
   pickerOnly: boolean
   paletteOnly: boolean
   presetType: string
@@ -241,6 +245,7 @@ function ColorField(props: ColorFieldProps) {
     referencedColor,
     format,
     alpha,
+    channels,
     pickerOnly,
     paletteOnly,
     presetType,
@@ -299,20 +304,20 @@ function ColorField(props: ColorFieldProps) {
   const setManual = useCallback(
     (color: Hsva) => {
       if (paletteOnly) return
-      const next = toColorValue(color, format, alpha)
+      const next = toColorValue(color, format, alpha, channels)
       if (!referenceId && sameValue(storedValue, next)) return
       onValue(next)
     },
-    [alpha, format, onValue, paletteOnly, referenceId, storedValue],
+    [alpha, channels, format, onValue, paletteOnly, referenceId, storedValue],
   )
 
   const setPreset = useCallback(
     (preset: ColorPreset) => {
       const color = fromColorValue(preset.color)
-      onPreset(preset, color ? toColorValue(color, format, alpha) : null)
+      onPreset(preset, color ? toColorValue(color, format, alpha, channels) : null)
       close()
     },
-    [alpha, close, format, onPreset],
+    [alpha, channels, close, format, onPreset],
   )
 
   const commitTyped = () => {
@@ -338,7 +343,7 @@ function ColorField(props: ColorFieldProps) {
   const startNaming = () => {
     if (!shown) return
     const hex = toHex(shown, alpha)
-    const color = toColorValue(shown, presetFormat, alpha)
+    const color = toColorValue(shown, presetFormat, alpha, channels)
     namingRef.current = true
     setNaming({name: '', color: shown})
     close()
@@ -563,6 +568,7 @@ export function ColorPickerInput(props: ColorPickerInputProps) {
   const {value, onChange, readOnly, presetType, elementProps, path, schemaType, defaults} = props
   const format = schemaType.options?.format ?? defaults.format
   const alpha = schemaType.options?.alpha ?? defaults.alpha
+  const channels = schemaType.options?.channels ?? defaults.channels
   const pickerOnly = schemaType.options?.pickerOnly ?? defaults.pickerOnly
   const paletteOnly = !pickerOnly && (schemaType.options?.paletteOnly ?? defaults.paletteOnly)
 
@@ -598,6 +604,7 @@ export function ColorPickerInput(props: ColorPickerInputProps) {
       referencedColor={referencedColor}
       format={format}
       alpha={alpha}
+      channels={channels}
       pickerOnly={pickerOnly}
       paletteOnly={paletteOnly}
       presetType={presetType}
@@ -628,6 +635,7 @@ export function PresetColorInput(
       colorValue={value}
       format={defaults.format}
       alpha={defaults.alpha}
+      channels={defaults.channels}
       pickerOnly
       paletteOnly={false}
       presetType={presetType}

@@ -233,27 +233,41 @@ export type ColorValue = {
   /** `#RRGGBB`, without alpha (see `alpha`). */
   hex: string
   alpha: number
-  rgb: Rgba
-  hsl: Hsla
-  hsv: Hsva
-  oklch: Oklcha
+  /** Stored unless the field's `channels` leaves it out; so are `hsl`, `hsv` and `oklch`. */
+  rgb?: Rgba
+  hsl?: Hsla
+  hsv?: Hsva
+  oklch?: Oklcha
 }
 
-export function toColorValue(color: Hsva, format: ColorFormat = 'hex', alpha = false): ColorValue {
+/** Every format a value can store besides `css`, `hex` and `alpha` (the default). */
+export const COLOR_CHANNELS = ['rgb', 'hsl', 'hsv', 'oklch'] as const
+
+export function toColorValue(
+  color: Hsva,
+  format: ColorFormat = 'hex',
+  alpha = false,
+  channels: readonly (typeof COLOR_CHANNELS)[number][] = COLOR_CHANNELS,
+): ColorValue {
   const c = alpha ? color : {...color, a: 1}
   const a = round(c.a, 2)
   const hsl = hsvaToHsla(c)
   const oklch = hsvaToOklcha(c)
-  return {
-    _type: 'colorPickerValue',
-    css: formatColor(c, format, alpha),
-    hex: toHex(c),
-    alpha: a,
+  const all = {
     rgb: {...hsvaToRgba(c), a},
     hsl: {h: Math.round(hsl.h), s: round(hsl.s, 3), l: round(hsl.l, 3), a},
     hsv: {h: round(c.h, 1), s: round(c.s, 3), v: round(c.v, 3), a},
     oklch: {l: round(oklch.l, 3), c: round(oklch.c, 3), h: round(oklch.h, 1), a},
   }
+  const value: ColorValue = {
+    _type: 'colorPickerValue',
+    css: formatColor(c, format, alpha),
+    hex: toHex(c),
+    alpha: a,
+  }
+  for (const channel of COLOR_CHANNELS)
+    if (channels.includes(channel)) value[channel] = all[channel] as never
+  return value
 }
 
 /**
